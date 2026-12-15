@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartograph · 数据目录与元数据治理</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M7 22c4-9 7-12 9-12s3 2 3 4-2 3-2 5 2 3 8 3' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f4f6f8; --panel:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --brand:#0f766e; --brand-soft:#ccfbf1; --accent:#2563eb; --warn:#b45309; --warn-soft:#fef3c7;
+  --bad:#b91c1c; --bad-soft:#fee2e2; --ok:#15803d; --ok-soft:#dcfce7; --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.05);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-decoration:none}
+button{font:inherit;cursor:pointer}
+.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1320px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:.2px}
+.brand .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#0f766e,#14b8a6);display:grid;place-items:center;color:#fff;font-size:15px}
+.brand small{font-weight:500;color:var(--muted);font-size:12px;margin-left:2px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.tab{padding:7px 12px;border-radius:8px;border:0;background:transparent;color:var(--muted);font-weight:600;font-size:13px}
+.tab:hover{background:#f1f5f9;color:var(--ink)}
+.tab.active{background:var(--brand-soft);color:var(--brand)}
+.auth{display:flex;align-items:center;gap:6px}
+.auth input{width:250px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:12px var(--mono)}
+.auth button{padding:7px 12px;border-radius:8px;border:0;background:var(--brand);color:#fff;font-weight:600}
+.main{max-width:1320px;margin:0 auto;padding:20px}
+.panel{display:none}
+.panel.active{display:block}
+.grid{display:grid;gap:14px}
+.cards{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.card .label{font-size:12px;color:var(--muted);font-weight:600}
+.card .value{font-size:26px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.card .hint{font-size:12px;color:var(--muted);margin-top:2px}
+.card.good .value{color:var(--ok)} .card.warn .value{color:var(--warn)} .card.bad .value{color:var(--bad)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow);margin-top:14px}
+.box h3{margin:0 0 12px;font-size:15px;display:flex;align-items:center;gap:8px}
+.box h3 .sub{font-weight:500;color:var(--muted);font-size:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid #eef2f6;vertical-align:top}
+tr:last-child td{border-bottom:0}
+tbody tr.clickable{cursor:pointer}
+tbody tr.clickable:hover{background:#f8fafc}
+.mono{font-family:var(--mono);font-size:12px}
+.muted{color:var(--muted)}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.b-green{background:var(--ok-soft);color:var(--ok)} .b-red{background:var(--bad-soft);color:var(--bad)}
+.b-amber{background:var(--warn-soft);color:var(--warn)} .b-blue{background:#dbeafe;color:#1d4ed8}
+.b-gray{background:#e2e8f0;color:#475569} .b-teal{background:var(--brand-soft);color:var(--brand)}
+.btn{padding:5px 11px;border-radius:8px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:12px;color:var(--ink)}
+.btn:hover{background:#f8fafc}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.danger{background:#fff;border-color:#fecaca;color:var(--bad)}
+.btn.sm{padding:3px 8px;font-size:11px}
+input,select,textarea{padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #99f6e4;border-color:var(--brand)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12px;color:#334155}
+.chip.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px}
+.kv div span{color:var(--muted);font-size:12px;display:block}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.cols{grid-template-columns:1fr}.auth input{width:160px}}
+.bar-row{display:grid;grid-template-columns:120px 1fr 46px;gap:8px;align-items:center;margin:6px 0;font-size:12px}
+.bar{height:8px;border-radius:999px;background:#e2e8f0;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#14b8a6,#0f766e);border-radius:999px}
+pre.json{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:10px;overflow:auto;max-height:340px;font:12px/1.5 var(--mono);margin:8px 0 0}
+.toast{position:fixed;right:18px;bottom:18px;background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;box-shadow:var(--shadow);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:50;max-width:420px}
+.toast.show{opacity:1;transform:none}
+.toast.err{background:#991b1b}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:13px}
+.hr{height:1px;background:var(--line);margin:14px 0}
+.tagline{display:flex;gap:6px;flex-wrap:wrap}
+.detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.detail-head h2{margin:0;font-size:20px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:6px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><span class="logo">C</span>Cartograph <small>数据目录与元数据治理</small></div>
+    <nav class="tabs" id="tabs">
+      <button class="tab" data-tab="overview">总览</button>
+      <button class="tab" data-tab="assets">资产</button>
+      <button class="tab" data-tab="search">搜索</button>
+      <button class="tab" data-tab="lineage">血缘影响</button>
+      <button class="tab" data-tab="changes">变更审批</button>
+      <button class="tab" data-tab="governance">治理</button>
+      <button class="tab" data-tab="classification">分类建议</button>
+      <button class="tab" data-tab="deliveries">事件投递</button>
+      <button class="tab" data-tab="audit">审计</button>
+    </nav>
+    <div class="auth">
+      <input id="token" type="password" placeholder="粘贴 API Token（sk_...）" autocomplete="off">
+      <button id="connect">连接</button>
+    </div>
+  </div>
+</header>
+<main class="main">
+  <section class="panel" id="panel-overview"></section>
+  <section class="panel" id="panel-assets"></section>
+  <section class="panel" id="panel-search"></section>
+  <section class="panel" id="panel-lineage"></section>
+  <section class="panel" id="panel-changes"></section>
+  <section class="panel" id="panel-governance"></section>
+  <section class="panel" id="panel-classification"></section>
+  <section class="panel" id="panel-deliveries"></section>
+  <section class="panel" id="panel-audit"></section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const S = { token: localStorage.getItem('cartograph_token') || '', tab: (location.hash || '#overview').slice(1), assetId: null, searchState: { q: '', filters: {}, data: null }, lineageAsset: null };
+const $ = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const fmtNum = n => Number(n ?? 0).toLocaleString('zh-CN');
+const fmtTime = ts => ts ? new Date(Number(ts) * 1000).toLocaleString('zh-CN', {hour12:false}) : '-';
+const SENS = ['public','internal','confidential','restricted'];
+const sensLabel = n => ['公开','内部','机密','受限'][Number(n)||0];
+const sensBadge = n => { const k = Number(n)||0; return `<span class="badge ${k>=3?'b-red':k===2?'b-amber':k===1?'b-blue':'b-gray'}">${sensLabel(k)}</span>`; };
+const statusBadge = s => { const map = {active:'b-green',proposed:'b-blue',deprecated:'b-amber',archived:'b-gray',pending_approval:'b-amber',approved:'b-green',rejected:'b-red',stale:'b-gray',pending:'b-blue',leased:'b-teal',delivered:'b-green',dead:'b-red',open:'b-amber',accepted:'b-green',rejected_s:'b-gray'}; return `<span class="badge ${map[s]||'b-gray'}">${esc(s)}</span>`; };
+const sevBadge = s => `<span class="badge ${s==='high'?'b-red':s==='medium'?'b-amber':'b-gray'}">${s==='high'?'高':s==='medium'?'中':'低'}</span>`;
+
+function toast(msg, isErr=false){ const el=$('#toast'); el.textContent=msg; el.className='toast show'+(isErr?' err':''); clearTimeout(el._t); el._t=setTimeout(()=>el.className='toast',2600); }
+
+async function api(path, opts={}){
+  const headers = Object.assign({'Content-Type':'application/json'}, opts.headers||{});
+  if (S.token) headers['Authorization'] = 'Bearer ' + S.token;
+  const res = await fetch(path, Object.assign({}, opts, {headers}));
+  let body = null;
+  const text = await res.text();
+  try { body = text ? JSON.parse(text) : null; } catch(e){ body = text; }
+  if (!res.ok) {
+    const msg = body && body.message ? body.message : ('HTTP ' + res.status);
+    const err = new Error(body && body.detail ? msg + ' ' + JSON.stringify(body.detail) : msg);
+    err.status = res.status; throw err;
+  }
+  return body;
+}
+
+function showTab(tab){
+  if (!$('#panel-' + tab)) tab = 'overview';
+  S.tab = tab;
+  history.replaceState(null, '', '#' + tab);
+  $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  $$('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+  const loaders = {overview: loadOverview, assets: loadAssets, search: loadSearchTab, lineage: loadLineageTab, changes: loadChanges, governance: loadGovernance, classification: loadClassification, deliveries: loadDeliveries, audit: loadAudit};
+  if (!S.token) { $('#panel-' + tab).innerHTML = '<div class="box empty">请先在右上角粘贴 API Token（首次启动后位于 data/admin.token）并点击「连接」。</div>'; return; }
+  loaders[tab]().catch(e => { $('#panel-' + tab).innerHTML = `<div class="box empty">加载失败：${esc(e.message)}</div>`; });
+}
+
+/* ---------------- 总览 ---------------- */
+async function loadOverview(){
+  const [ov, gov, events] = await Promise.all([api('/api/overview'), api('/api/governance/findings'), api('/api/events?limit=12')]);
+  const d = ov.deliveries || {};
+  const cards = [
+    ['资产总数', ov.assets.total, `${Object.keys(ov.assets.by_kind).length} 种类型 · 修订 r${ov.revision}`, ''],
+    ['Schema 版本', ov.schema.versions, `待审批变更 ${ov.schema.pending_changes}`, ov.schema.pending_changes ? 'warn' : ''],
+    ['未豁免治理发现', gov.summary.unwaived, `已豁免 ${gov.summary.waived} · 高 ${gov.summary.by_severity.high||0} / 中 ${gov.summary.by_severity.medium||0}`, gov.summary.unwaived ? 'warn' : 'good'],
+    ['开放分类建议', ov.classification.open, `${ov.classification.detectors} 个确定性检测器`, ''],
+    ['血缘边', ov.lineage.edges, `${ov.lineage.assets_with_lineage} 个资产已接入血缘`, ''],
+    ['Webhook 投递', (d.pending||0)+(d.leased||0), `已投递 ${d.delivered||0} · 死信 ${d.dead||0}`, (d.dead||0) ? 'bad' : ''],
+    ['领域事件', ov.events.total, `${ov.webhooks.active} 个启用订阅`, ''],
+    ['审计链', ov.audit.entries, '哈希链 · 可验证', ''],
+  ];
+  const domainRows = Object.entries(ov.assets.by_domain).sort((a,b)=>b[1]-a[1]);
+  const maxDomain = Math.max(1, ...domainRows.map(x=>x[1]));
+  const lifeRows = Object.entries(ov.assets.by_lifecycle);
+  const ruleRows = Object.entries(gov.summary.by_rule || {});
+  $('#panel-overview').innerHTML = `
+    <div class="grid cards">${cards.map(([l,v,h,cls])=>`<div class="card ${cls}"><div class="label">${l}</div><div class="value">${fmtNum(v)}</div><div class="hint">${esc(h)}</div></div>`).join('')}</div>
+    <div class="cols">
+      <div class="box"><h3>资产领域分布 <span class="sub">共 ${ov.assets.total} 个资产</span></h3>
+        ${domainRows.map(([k,v])=>`<div class="bar-row"><span>${esc(k)}</span><div class="bar"><i style="width:${Math.round(v/maxDomain*100)}%"></i></div><span class="muted">${v}</span></div>`).join('') || '<div class="empty">暂无数据</div>'}
+        <div class="hr"></div>
+        <div class="row">${lifeRows.map(([k,v])=>`<span class="badge b-gray">${esc(k)} ${v}</span>`).join('')}</div>
+      </div>
+      <div class="box"><h3>治理发现（未豁免） <span class="sub">按规则</span></h3>
+        ${ruleRows.length ? ruleRows.map(([k,v])=>`<div class="bar-row"><span class="mono">${esc(k)}</span><div class="bar"><i style="width:${Math.min(100, v*25)}%;background:linear-gradient(90deg,#f59e0b,#b45309)"></i></div><span class="muted">${v}</span></div>`).join('') : '<div class="empty">没有未豁免的治理发现</div>'}
+      </div>
+    </div>
+    <div class="box"><h3>最近事件 <span class="sub">事务性 Outbox 落库，按 seq 倒序</span></h3>
+      <table><thead><tr><th>#</th><th>时间</th><th>类型</th><th>资产</th><th>摘要</th></tr></thead><tbody>
+      ${events.items.map(e=>`<tr><td class="mono muted">${e.seq}</td><td class="mono muted">${fmtTime(e.created_at)}</td><td><span class="badge b-teal">${esc(e.type)}</span></td><td class="mono">${esc(e.data.namespace || e.asset_id || '-')}</td><td class="muted">${esc(summarizeEvent(e))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">暂无事件</td></tr>'}
+      </tbody></table>
+    </div>`;
+}
+function summarizeEvent(e){
+  const d = e.data || {};
+  if (e.type === 'schema.applied') return `v${d.version} · ${d.reason||''} · 变更 ${d.changes??0} 项`;
+  if (e.type === 'schema.change_proposed') return `变更单 ${d.change_id} · 违规 ${(d.violations||[]).length} 项 · 影响 ${d.impacted_assets} 个下游资产`;
+  if (e.type === 'schema.change_approved') return `变更单 ${d.change_id} 获批`;
+  if (e.type === 'classification.scanned') return `扫描 ${d.columns_scanned} 列 · 新增 ${d.suggestions_created} 条建议`;
+  if (e.type === 'asset.created') return `${d.kind} · schema v${d.schema_version}`;
+  if (e.type === 'ingest.completed') return `${d.source}/${d.batch_id} · 新建 ${d.created} · 更新 ${d.updated}`;
+  return '';
+}
+
+/* ---------------- 资产 ---------------- */
+async function loadAssets(){
+  const data = await api('/api/assets?limit=200');
+  const cur = S.assetId;
+  $('#panel-assets').innerHTML = `
+    <div class="box">
+      <div class="row spread"><h3 style="margin:0">数据资产 <span class="sub">共 ${data.total} 个</span></h3>
+        <div class="row"><button class="btn" id="reload-assets">刷新</button></div></div>
+      <table style="margin-top:10px"><thead><tr><th>命名空间</th><th>类型</th><th>领域</th><th>Owner / Steward</th><th>分级</th><th>生命周期</th><th>Schema</th><th>列数</th><th>最高敏感级</th></tr></thead><tbody>
+      ${data.items.map(a=>`<tr class="clickable" data-id="${a.id}">
+        <td><b class="mono">${esc(a.namespace)}</b><div class="muted" style="font-size:12px">${esc((a.description||'').slice(0,48))}</div></td>
+        <td><span class="badge b-blue">${esc(a.kind)}</span></td><td>${esc(a.domain||'-')}</td>
+        <td>${esc(a.owner||'—')} <span class="muted">/</span> ${esc(a.steward||'—')}</td>
+        <td><span class="badge ${a.tier==='critical'?'b-red':a.tier==='high'?'b-amber':'b-gray'}">${esc(a.tier)}</span></td>
+        <td>${statusBadge(a.lifecycle)}</td><td class="mono">v${a.schema_version}</td><td>${a.column_count}</td><td>${sensBadge(a.max_sensitivity)}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">暂无资产</td></tr>'}
+      </tbody></table>
+    </div>
+    <div id="asset-detail"></div>`;
+  $('#reload-assets').onclick = () => loadAssets();
+  $$('#panel-assets tr.clickable').forEach(tr => tr.onclick = () => { S.assetId = tr.dataset.id; loadAssetDetail(tr.dataset.id); });
+  if (cur) loadAssetDetail(cur);
+}
+async function loadAssetDetail(id){
+  const el = $('#asset-detail'); if (!el) return;
+  el.innerHTML = '<div class="box empty">加载资产详情…</div>';
+  try {
+    const [a, versions] = await Promise.all([api('/api/assets/' + id), api(`/api/assets/${id}/schema/versions`)]);
+    const findings = a.governance ? a.governance.findings : [];
+    el.innerHTML = `
+      <div class="box">
+        <div class="detail-head">
+          <div><h2 class="mono">${esc(a.namespace)}</h2><div class="muted" style="margin-top:4px">${esc(a.description||'（无描述）')}</div></div>
+          <div class="row">
+            <button class="btn" id="btn-scan">扫描敏感列</button>
+            <button class="btn" id="btn-goto-lineage">查看血缘影响</button>
+          </div>
+        </div>
+        <div class="hr"></div>
+        <div class="kv">
+          <div><span>资产 ID</span><b class="mono">${a.id}</b></div>
+          <div><span>类型 / 领域</span><b>${esc(a.kind)} / ${esc(a.domain||'-')}</b></div>
+          <div><span>Owner / Steward</span><b>${esc(a.owner||'—')} / ${esc(a.steward||'—')}</b></div>
+          <div><span>分级 / 生命周期 / 策略</span><b>${esc(a.tier)} / ${esc(a.lifecycle)} / ${esc(a.policy)}</b></div>
+          <div><span>Schema 版本 / revision</span><b>v${a.schema_version} / r${a.revision}</b></div>
+          <div><span>来源</span><b>${a.source ? esc(a.source + ':' + a.external_id) : '手工登记'}</b></div>
+          <div><span>血缘（入 / 出）</span><b>${a.lineage.incoming} / ${a.lineage.outgoing}</b></div>
+          <div><span>待审批变更</span><b>${a.pending_change ? `<a href="#changes" onclick="showTab('changes')">${a.pending_change.id}</a>` : '无'}</b></div>
+        </div>
+        ${a.tags && a.tags.length ? `<div class="tagline" style="margin-top:10px">${a.tags.map(t=>`<span class="badge b-gray">#${esc(t)}</span>`).join('')}</div>` : ''}
+        ${a.pending_change ? `<div class="box" style="margin-top:12px;background:#fffbeb;border-color:#fde68a;box-shadow:none">⚠️ 存在待审批的不兼容变更 <b class="mono">${a.pending_change.id}</b>（申请人 ${esc(a.pending_change.proposer)}）：${esc(a.pending_change.note||'')}</div>` : ''}
+        ${findings.length ? `<div style="margin-top:12px"><b style="font-size:13px">治理发现</b><div class="tagline" style="margin-top:6px">${findings.map(f=>`${sevBadge(f.severity)}<span style="margin-right:8px">${esc(f.rule_id)}</span>`).join('')}</div></div>` : ''}
+        <div class="hr"></div>
+        <h3>列定义 <span class="sub">当前 schema v${a.schema_version} · ${a.column_count} 列</span></h3>
+        <table><thead><tr><th>#</th><th>列名</th><th>类型</th><th>可空</th><th>默认值</th><th>敏感级</th><th>标签</th><th>说明</th></tr></thead><tbody>
+        ${a.columns.map(c=>`<tr><td class="muted">${c.ordinal+1}</td><td class="mono"><b>${esc(c.name)}</b></td><td class="mono">${esc(c.type)}</td><td>${c.nullable?'是':'<b>否</b>'}</td><td class="mono muted">${esc(c.default??'-')}</td><td>${sensBadge(c.sensitivity)}</td><td>${(c.tags||[]).map(t=>`<span class="badge b-gray">${esc(t)}</span>`).join(' ')||'-'}</td><td class="muted">${esc(c.description||'')}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">尚未登记 schema</td></tr>'}
+        </tbody></table>
+      </div>
+      <div class="box"><h3>Schema 版本历史 <span class="sub">${versions.versions.length} 个版本</span></h3>
+        <table><thead><tr><th>版本</th><th>指纹</th><th>列数</th><th>敏感列</th><th>变更数</th><th>发布人</th><th>时间</th><th>备注</th></tr></thead><tbody>
+        ${versions.versions.map(v=>`<tr><td><b>v${v.version}</b></td><td class="mono muted">${esc(v.fingerprint.slice(0,12))}…</td><td>${v.summary.column_count}</td><td>${v.summary.sensitive_columns}</td><td>${v.summary.changes}</td><td>${esc(v.created_by)}</td><td class="mono muted">${fmtTime(v.created_at)}</td><td class="muted">${esc(v.note||'')}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">暂无版本</td></tr>'}
+        </tbody></table>
+      </div>`;
+    $('#btn-scan').onclick = async () => { try { const r = await api(`/api/assets/${id}/classification/scan`, {method:'POST'}); toast(`扫描 ${r.columns_scanned} 列，新增 ${r.created} 条分类建议`); loadAssetDetail(id); } catch(e){ toast(e.message, true); } };
+    $('#btn-goto-lineage').onclick = () => { S.lineageAsset = id; showTab('lineage'); };
+  } catch(e){ el.innerHTML = `<div class="box empty">加载失败：${esc(e.message)}</div>`; }
+}
+
+/* ---------------- 搜索 ---------------- */
+function loadSearchTab(){
+  if (!S.searchState.data) { renderSearchTab(); return runSearch(); }
+  renderSearchTab();
+}
+function renderSearchTab(){
+  const st = S.searchState;
+  const data = st.data;
+  const facets = data ? data.facets : {};
+  const dims = [['kind','类型'],['domain','领域'],['lifecycle','生命周期'],['tier','分级'],['sensitivity','最高敏感级']];
+  $('#panel-search').innerHTML = `
+    <div class="box">
+      <div class="row">
+        <input id="search-q" placeholder="搜索资产名、列名、描述、负责人、标签…（支持中文与标识符前缀）" style="flex:1;min-width:260px" value="${esc(st.q)}">
+        <button class="btn primary" id="search-go">搜索</button>
+        <button class="btn" id="search-clear">清空</button>
+      </div>
+      ${data ? `<div style="margin-top:12px" class="grid" style="gap:10px">
+        ${dims.map(([dim,label])=> facets[dim] && Object.keys(facets[dim]).length ? `<div class="row" style="gap:6px"><span class="muted" style="width:82px;font-size:12px">${label}</span><div class="chips">${Object.entries(facets[dim]).map(([val,cnt])=>`<button class="chip ${st.filters[dim]===val?'active':''}" data-dim="${dim}" data-val="${esc(val)}">${esc(val)} <span style="opacity:.7">${cnt}</span></button>`).join('')}</div></div>` : '').join('')}
+      </div>` : ''}
+    </div>
+    ${data ? `<div class="box"><h3>结果 <span class="sub">命中 ${data.total} 个资产 · 分词 ${data.tokens.map(t=>'<code>'+esc(t)+'</code>').join(' ') || '（空查询）'}</span></h3>
+      <table><thead><tr><th>资产</th><th>类型</th><th>领域</th><th>得分</th><th>命中字段</th><th>列数</th><th>敏感级</th><th>订阅</th></tr></thead><tbody>
+      ${data.items.map(i=>`<tr class="clickable" data-id="${i.id}"><td><b class="mono">${esc(i.namespace)}</b><div class="muted" style="font-size:12px">${esc((i.description||'').slice(0,60))}</div></td><td><span class="badge b-blue">${esc(i.kind)}</span></td><td>${esc(i.domain||'-')}</td><td class="mono">${i.score}</td><td>${i.matched_fields.map(f=>`<span class="badge b-teal">${esc(f)}</span>`).join(' ')||'-'}</td><td>${i.column_count}</td><td>${sensBadge(i.max_sensitivity)}</td><td>${statusBadge(i.lifecycle)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">没有匹配的资产</td></tr>'}
+      </tbody></table></div>` : ''}`;
+  $('#search-go').onclick = () => { S.searchState.q = $('#search-q').value.trim(); runSearch(); };
+  $('#search-q').onkeydown = e => { if (e.key === 'Enter') { S.searchState.q = e.target.value.trim(); runSearch(); } };
+  $('#search-clear').onclick = () => { S.searchState = {q:'', filters:{}, data:null}; loadSearchTab(); };
+  $$('#panel-search .chip').forEach(ch => ch.onclick = () => { const dim = ch.dataset.dim; const val = ch.dataset.val; if (S.searchState.filters[dim] === val) delete S.searchState.filters[dim]; else S.searchState.filters[dim] = val; runSearch(); });
+  $$('#panel-search tr.clickable').forEach(tr => tr.onclick = () => { S.assetId = tr.dataset.id; showTab('assets'); });
+}
+async function runSearch(){
+  const st = S.searchState;
+  const params = new URLSearchParams({q: st.q, limit: '30'});
+  Object.entries(st.filters).forEach(([k,v]) => params.set(k, v));
+  try { st.data = await api('/api/search?' + params.toString()); renderSearchTab(); } catch(e){ toast(e.message, true); }
+}
+
+/* ---------------- 血缘影响 ---------------- */
+async function loadLineageTab(){
+  const data = await api('/api/assets?limit=200');
+  if (!S.lineageAsset && data.items.length) S.lineageAsset = data.items[0].id;
+  $('#panel-lineage').innerHTML = `
+    <div class="box">
+      <div class="row">
+        <select id="lin-asset" style="min-width:280px">${data.items.map(a=>`<option value="${a.id}" ${a.id===S.lineageAsset?'selected':''}>${esc(a.namespace)} (${a.kind})</option>`).join('')}</select>
+        <input id="lin-col" placeholder="列名（可选，留空=资产级）" style="width:200px">
+        <select id="lin-dir"><option value="downstream">下游影响 (downstream)</option><option value="upstream">上游溯源 (upstream)</option></select>
+        <select id="lin-depth"><option value="4">深度 4</option><option value="6" selected>深度 6</option><option value="8">深度 8</option></select>
+        <button class="btn primary" id="lin-go">分析</button>
+      </div>
+      <div class="muted" style="margin-top:8px;font-size:12px">字段级血缘按列传播（只沿同名列或资产级边），资产级起点沿整条资产图传播；返回结果包含深度、关键资产与下游受限字段。</div>
+    </div>
+    <div id="lin-result"></div>`;
+  $('#lin-go').onclick = runImpact;
+  $('#lin-asset').onchange = () => { S.lineageAsset = $('#lin-asset').value; };
+  runImpact();
+}
+async function runImpact(){
+  const el = $('#lin-result'); if (!el) return;
+  const id = $('#lin-asset').value; const col = $('#lin-col').value.trim(); const dir = $('#lin-dir').value; const depth = $('#lin-depth').value;
+  el.innerHTML = '<div class="box empty">计算影响面…</div>';
+  try {
+    const imp = await api(`/api/assets/${id}/impact?column=${encodeURIComponent(col)}&direction=${dir}&depth=${depth}`);
+    const g = await api(`/api/assets/${id}/lineage?depth=2&direction=${dir === 'upstream' ? 'upstream' : 'downstream'}`);
+    const levels = {};
+    g.nodes.forEach(n => { (levels[n.distance] = levels[n.distance] || []).push(n); });
+    el.innerHTML = `
+      <div class="grid cards" style="margin-top:14px">
+        <div class="card"><div class="label">受影响资产</div><div class="value">${imp.total_assets}</div><div class="hint">${dir==='downstream'?'下游':'上游'} · 深度上限 ${imp.depth}</div></div>
+        <div class="card"><div class="label">受影响列</div><div class="value">${imp.total_columns}</div><div class="hint">起始列：${esc(imp.column||'（资产级）')}</div></div>
+        <div class="card ${imp.critical_assets.length?'warn':''}"><div class="label">关键/高分级资产</div><div class="value">${imp.critical_assets.length}</div><div class="hint">${imp.critical_assets.map(x=>esc(x.asset_name)).join('、')||'无'}</div></div>
+        <div class="card ${imp.restricted_columns.length?'bad':''}"><div class="label">下游受限字段</div><div class="value">${imp.restricted_columns.length}</div><div class="hint">${imp.restricted_columns.map(x=>esc(x.asset_name+'.'+x.column)).slice(0,3).join('、')||'无'}</div></div>
+      </div>
+      <div class="box"><h3>血缘子图 <span class="sub">以 ${esc(g.nodes.find(n=>n.id===id)?.namespace||id)} 为中心，${dir==='upstream'?'上游':'下游'} 2 跳</span></h3>
+        <div style="display:flex;gap:18px;flex-wrap:wrap">
+          ${Object.keys(levels).sort((a,b)=>a-b).map(dist=>`<div><div class="label muted" style="font-size:12px;margin-bottom:6px">${Number(dist)===0?'起点':dist+' 跳'}</div>${levels[dist].map(n=>`<div class="card" style="min-width:190px;margin-bottom:8px;padding:9px 12px;${n.id===id?'border-color:#0f766e;background:#f0fdfa':''}"><b class="mono">${esc(n.namespace)}</b><div class="muted" style="font-size:12px">${esc(n.kind)} · ${esc(n.tier)} · ${esc(n.lifecycle)}</div></div>`).join('')}</div>`).join('')}
+        </div>
+        <div class="hr"></div>
+        <div class="muted" style="font-size:12px">边：${g.edges.length} 条 ${g.edges.map(e=>`<span class="badge b-gray" style="margin:2px">${esc(e.src_asset_name)}${e.src_column?'.'+esc(e.src_column):''} → ${esc(e.dst_asset_name)}${e.dst_column?'.'+esc(e.dst_column):''} (${esc(e.kind)})</span>`).join('')}</div>
+      </div>
+      <div class="box"><h3>受影响资产明细</h3>
+        <table><thead><tr><th>深度</th><th>资产</th><th>类型</th><th>分级</th><th>生命周期</th><th>受影响列</th><th>经由</th><th>作业</th></tr></thead><tbody>
+        ${imp.impacted_assets.map(x=>`<tr><td><span class="badge b-teal">第 ${x.depth} 跳</span></td><td><b class="mono">${esc(x.asset_name)}</b></td><td>${esc(x.asset_kind)}</td><td><span class="badge ${x.tier==='critical'?'b-red':x.tier==='high'?'b-amber':'b-gray'}">${esc(x.tier)}</span></td><td>${statusBadge(x.lifecycle)}</td><td class="mono">${esc((x.columns||[]).join(', ')||'（整资产）')}</td><td><span class="badge b-gray">${esc(x.via_kind)}</span></td><td class="mono muted">${esc(x.job)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">没有找到受影响资产</td></tr>'}
+        </tbody></table>
+      </div>
+      ${imp.impacted_columns.length ? `<div class="box"><h3>受影响列（含敏感级）</h3><table><thead><tr><th>深度</th><th>资产</th><th>列</th><th>敏感级</th><th>标签</th><th>经由作业</th></tr></thead><tbody>
+        ${imp.impacted_columns.map(c_=>`<tr><td>${c_.depth}</td><td class="mono">${esc(c_.asset_name)}</td><td class="mono"><b>${esc(c_.column)}</b></td><td>${sensBadge(c_.sensitivity)}</td><td>${(c_.tags||[]).map(t=>`<span class="badge b-gray">${esc(t)}</span>`).join(' ')||'-'}</td><td class="mono muted">${esc(c_.job)}</td></tr>`).join('')}
+      </tbody></table></div>` : ''}`;
+  } catch(e){ el.innerHTML = `<div class="box empty">分析失败：${esc(e.message)}</div>`; }
+}
+
+/* ---------------- 变更审批 ---------------- */
+async function loadChanges(){
+  const data = await api('/api/changes?limit=100');
+  $('#panel-changes').innerHTML = `
+    <div class="box"><div class="row spread"><h3 style="margin:0">Schema 变更单 <span class="sub">不兼容变更需二人复核（申请人不能自批）</span></h3><button class="btn" id="reload-changes">刷新</button></div>
+    <table style="margin-top:10px"><thead><tr><th>变更单</th><th>资产</th><th>状态</th><th>基准 → 目标版本</th><th>申请人</th><th>违规项</th><th>下游影响</th><th>时间</th><th>操作</th></tr></thead><tbody>
+    ${data.items.map(ch=>`<tr>
+      <td><b class="mono">${esc(ch.id)}</b>${ch.note?`<div class="muted" style="font-size:12px">${esc(ch.note)}</div>`:''}</td>
+      <td class="mono">${esc(ch.asset_name)}</td><td>${statusBadge(ch.status)}</td>
+      <td class="mono">v${ch.base_version} → v${ch.proposed_version}</td><td>${esc(ch.proposer)}</td>
+      <td>${(ch.violations||[]).map(v=>`<span class="badge b-red" style="margin:1px">${esc(v.kind)}:${esc(v.column)}</span>`).join('')||'<span class="muted">无</span>'}</td>
+      <td>${ch.impact ? `${ch.impact.total_assets||0} 个资产${(ch.impact.restricted_columns||[]).length?` · 受限列 ${ch.impact.restricted_columns.length}`:''}` : '-'}</td>
+      <td class="mono muted">${fmtTime(ch.created_at)}</td>
+      <td>${ch.status==='pending_approval' ? `<div class="row" style="gap:4px"><button class="btn primary sm" data-approve="${ch.id}">批准</button><button class="btn danger sm" data-reject="${ch.id}">驳回</button></div>` : (ch.decided_by?`<span class="muted">${esc(ch.decided_by)}</span>`:'-')}</td>
+    </tr>
+    ${ch.status==='pending_approval' ? `<tr><td colspan="9" style="background:#fffbeb"><div class="cols"><div><b style="font-size:12px">差异（${(ch.diff||[]).length} 项）</b><pre class="json">${esc(JSON.stringify(ch.diff, null, 2))}</pre></div><div><b style="font-size:12px">下游影响面（字段级血缘）</b><pre class="json">${esc(JSON.stringify({impacted_assets: ch.impact.impacted_assets, restricted_columns: ch.impact.restricted_columns, critical_assets: ch.impact.critical_assets}, null, 2))}</pre></div></div></td></tr>` : ''}`).join('') || '<tr><td colspan="9" class="empty">暂无变更单</td></tr>'}
+    </tbody></table></div>`;
+  $('#reload-changes').onclick = () => loadChanges();
+  $$('#panel-changes [data-approve]').forEach(b => b.onclick = async () => { try { const r = await api(`/api/changes/${b.dataset.approve}/approve`, {method:'POST', body: JSON.stringify({comment:'控制台批准'})}); toast(`已批准，${r.asset.namespace} 升级到 v${r.asset.schema_version}`); loadChanges(); } catch(e){ toast(e.message, true); } });
+  $$('#panel-changes [data-reject]').forEach(b => b.onclick = async () => { try { await api(`/api/changes/${b.dataset.reject}/reject`, {method:'POST', body: JSON.stringify({comment:'控制台驳回'})}); toast('已驳回'); loadChanges(); } catch(e){ toast(e.message, true); } });
+}
+
+/* ---------------- 治理 ---------------- */
+async function loadGovernance(){
+  const [gov, waivers] = await Promise.all([api('/api/governance/findings?include_waived=true'), api('/api/governance/waivers?include_inactive=true')]);
+  const s = gov.summary;
+  $('#panel-governance').innerHTML = `
+    <div class="grid cards">
+      <div class="card ${s.unwaived?'warn':'good'}"><div class="label">未豁免发现</div><div class="value">${s.unwaived}</div><div class="hint">共 ${s.total} 条，已豁免 ${s.waived}</div></div>
+      <div class="card ${s.by_severity.high?'bad':''}"><div class="label">高严重级</div><div class="value">${s.by_severity.high||0}</div><div class="hint">ownership / restricted / 未分类敏感列</div></div>
+      <div class="card"><div class="label">中严重级</div><div class="value">${s.by_severity.medium||0}</div><div class="hint">下线仍有消费者 / 缺 schema</div></div>
+      <div class="card"><div class="label">低严重级</div><div class="value">${s.by_severity.low||0}</div><div class="hint">描述缺失</div></div>
+    </div>
+    <div class="box"><h3>发现项 <span class="sub">每次按库内事实实时重算，豁免到期自动重新出现</span></h3>
+      <table><thead><tr><th>严重级</th><th>规则</th><th>资产</th><th>说明</th><th>豁免状态</th></tr></thead><tbody>
+      ${gov.findings.map(f=>`<tr style="${f.waived?'opacity:.62':''}"><td>${sevBadge(f.severity)}</td><td class="mono">${esc(f.rule_id)}</td><td class="mono clickable" data-gov-asset="${f.asset_id}"><b>${esc(f.asset_name)}</b></td><td>${esc(f.message)}</td><td>${f.waived?`<span class="badge b-teal">已豁免</span> <span class="muted" style="font-size:12px">${esc(f.waiver.reason)}${f.waiver.expires_at?` · 至 ${fmtTime(f.waiver.expires_at)}`:''}</span>`:'<span class="muted">未豁免</span>'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">没有治理发现项 🎉</td></tr>'}
+      </tbody></table></div>
+    <div class="cols">
+      <div class="box"><h3>豁免记录</h3>
+        <table><thead><tr><th>规则</th><th>版本</th><th>理由</th><th>到期</th><th>状态</th></tr></thead><tbody>
+        ${waivers.items.map(w=>`<tr><td class="mono">${esc(w.rule_id)}</td><td>${w.active?'<span class="badge b-green">生效中</span>':'<span class="badge b-gray">失效</span>'}</td><td class="muted">${esc(w.reason)}</td><td class="mono muted">${w.expires_at?fmtTime(w.expires_at):'永久'}</td><td>${esc(w.created_by)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">暂无豁免</td></tr>'}
+        </tbody></table></div>
+      <div class="box"><h3>规则目录</h3>
+        ${gov.rules.map(r=>`<div style="margin-bottom:9px"><div class="row">${sevBadge(r.severity)} <b class="mono" style="font-size:12px">${esc(r.id)}</b> <span>${esc(r.title)}</span></div><div class="muted" style="font-size:12px;margin-left:2px">${esc(r.description)}</div></div>`).join('')}
+      </div>
+    </div>`;
+  $$('#panel-governance [data-gov-asset]').forEach(td => td.onclick = () => { S.assetId = td.dataset.govAsset; showTab('assets'); });
+}
+
+/* ---------------- 分类建议 ---------------- */
+async function loadClassification(){
+  const data = await api('/api/classification/suggestions?limit=200');
+  $('#panel-classification').innerHTML = `
+    <div class="box"><div class="row spread"><h3 style="margin:0">待确认的敏感字段建议 <span class="sub">确定性检测器给出建议，由数据管家接受或拒绝</span></h3>
+      <div class="row"><button class="btn primary" id="scan-all">全量扫描</button><button class="btn" id="reload-sug">刷新</button></div></div>
+      <table style="margin-top:10px"><thead><tr><th>资产</th><th>列</th><th>建议类别</th><th>敏感级</th><th>置信度</th><th>检测器 / 原因</th><th>操作</th></tr></thead><tbody>
+      ${data.items.map(s=>`<tr><td class="mono"><b>${esc(s.asset_name)}</b></td><td class="mono">${esc(s.column_name)}</td><td><span class="badge b-amber">${esc(s.category)}</span></td><td>${sensBadge(s.sensitivity)}</td><td class="mono">${s.confidence}</td><td class="muted" style="font-size:12px">${esc(s.detector)}：${esc(s.reason)}</td>
+        <td><div class="row" style="gap:4px"><button class="btn primary sm" data-accept="${s.id}">接受</button><button class="btn danger sm" data-sug-reject="${s.id}">拒绝</button></div></td></tr>`).join('') || '<tr><td colspan="7" class="empty">没有待确认的分类建议</td></tr>'}
+      </tbody></table></div>`;
+  $('#scan-all').onclick = async () => { try { const r = await api('/api/classification/scan', {method:'POST', body:'{}'}); toast(`扫描 ${r.assets_scanned} 个资产 / ${r.columns_scanned} 列，新增 ${r.suggestions_created} 条建议`); loadClassification(); } catch(e){ toast(e.message, true); } };
+  $('#reload-sug').onclick = () => loadClassification();
+  $$('#panel-classification [data-accept]').forEach(b => b.onclick = async () => { try { const r = await api(`/api/classification/suggestions/${b.dataset.accept}/accept`, {method:'POST', body:'{}'}); toast(`已接受：${r.column.name} → ${sensLabel(r.column.sensitivity)}`); loadClassification(); } catch(e){ toast(e.message, true); } });
+  $$('#panel-classification [data-sug-reject]').forEach(b => b.onclick = async () => { try { await api(`/api/classification/suggestions/${b.dataset.sugReject}/reject`, {method:'POST'}); toast('已拒绝该建议'); loadClassification(); } catch(e){ toast(e.message, true); } });
+}
+
+/* ---------------- 事件投递 ---------------- */
+async function loadDeliveries(){
+  const [hooks, dlv] = await Promise.all([api('/api/webhooks'), api('/api/webhooks/deliveries?limit=100')]);
+  $('#panel-deliveries').innerHTML = `
+    <div class="box"><h3>Webhook 订阅 <span class="sub">事务性 Outbox：领域事件与投递任务同事务落库</span></h3>
+      <table><thead><tr><th>订阅 ID</th><th>目标 URL</th><th>事件模式</th><th>说明</th><th>创建人</th><th>时间</th></tr></thead><tbody>
+      ${hooks.items.map(h=>`<tr><td class="mono">${esc(h.id)}</td><td class="mono">${esc(h.url)}</td><td>${h.events.map(e=>`<span class="badge b-teal">${esc(e)}</span>`).join(' ')}</td><td class="muted">${esc(h.description||'')}</td><td>${esc(h.created_by)}</td><td class="mono muted">${fmtTime(h.created_at)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">还没有 Webhook 订阅（POST /api/webhooks 创建）</td></tr>'}
+      </tbody></table></div>
+    <div class="box"><div class="row spread"><h3 style="margin:0">投递队列 <span class="sub">租约 / 指数退避 / 死信 / 重放</span></h3><button class="btn" id="reload-dlv">刷新</button></div>
+      <table style="margin-top:10px"><thead><tr><th>投递 ID</th><th>事件</th><th>事件 ID</th><th>状态</th><th>尝试</th><th>最近状态 / 错误</th><th>下一次尝试</th><th>重放</th><th>操作</th></tr></thead><tbody>
+      ${dlv.items.map(d=>`<tr><td class="mono">${esc(d.id)}</td><td><span class="badge b-gray">${esc(d.event_type)}</span></td><td class="mono muted">${esc(d.event_id)}</td><td>${statusBadge(d.state)}</td><td class="mono">${d.attempts}</td><td class="muted" style="font-size:12px">${d.last_status?('HTTP '+d.last_status+' '):''}${esc(d.last_error||'')}</td><td class="mono muted">${d.state==='pending'?fmtTime(d.available_at):'-'}</td><td class="mono">${d.replay_count||0}</td>
+        <td>${(d.state==='dead'||d.state==='delivered')?`<button class="btn sm" data-replay="${d.id}">重放</button>`:'-'}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">暂无投递任务</td></tr>'}
+      </tbody></table></div>`;
+  $('#reload-dlv').onclick = () => loadDeliveries();
+  $$('#panel-deliveries [data-replay]').forEach(b => b.onclick = async () => { try { await api(`/api/webhooks/deliveries/${b.dataset.replay}/replay`, {method:'POST'}); toast('已重新入队'); loadDeliveries(); } catch(e){ toast(e.message, true); } });
+}
+
+/* ---------------- 审计 ---------------- */
+async function loadAudit(){
+  const [audit, ver] = await Promise.all([api('/api/audit?limit=120'), api('/api/audit/verify')]);
+  $('#panel-audit').innerHTML = `
+    <div class="box"><div class="row spread"><h3 style="margin:0">审计日志 <span class="sub">逐条哈希链，前一条 hash 串入后一条</span></h3>
+      <div class="row">${ver.ok?`<span class="badge b-green">✓ 哈希链完整 · 校验 ${ver.checked} 条</span>`:`<span class="badge b-red">✗ 链在 #${ver.broken_at} 断裂</span>`}<button class="btn" id="reload-audit">刷新</button></div></div>
+      <table style="margin-top:10px"><thead><tr><th>seq</th><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>摘要</th><th>hash</th></tr></thead><tbody>
+      ${audit.items.map(a=>`<tr><td class="mono muted">${a.seq}</td><td class="mono muted">${fmtTime(a.ts)}</td><td>${esc(a.actor)}</td><td><span class="badge b-teal">${esc(a.action)}</span></td><td class="mono muted">${esc(a.object_type)}:${esc(a.object_id)}</td><td class="muted" style="font-size:12px;max-width:380px;word-break:break-all">${esc(JSON.stringify(a.detail).slice(0,160))}</td><td class="mono muted" title="${esc(a.hash)}">${esc(a.hash.slice(0,10))}…</td></tr>`).join('') || '<tr><td colspan="7" class="empty">暂无审计记录</td></tr>'}
+      </tbody></table></div>`;
+  $('#reload-audit').onclick = () => loadAudit();
+}
+
+/* ---------------- 启动 ---------------- */
+const bootParams = new URLSearchParams(location.search);
+if (bootParams.get('token')) {
+  S.token = bootParams.get('token');
+  localStorage.setItem('cartograph_token', S.token);
+  history.replaceState(null, '', location.pathname + (location.hash || '#overview'));
+}
+if (bootParams.get('tab')) S.tab = bootParams.get('tab');
+$('#connect').onclick = async () => {
+  S.token = $('#token').value.trim(); localStorage.setItem('cartograph_token', S.token);
+  try { await api('/api/overview'); toast('连接成功'); showTab(S.tab || 'overview'); } catch(e){ toast('连接失败：' + e.message, true); }
+};
+$('#token').onkeydown = e => { if (e.key === 'Enter') $('#connect').click(); };
+$$('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+showTab(S.tab || 'overview');
+</script>
+</body>
+</html>
